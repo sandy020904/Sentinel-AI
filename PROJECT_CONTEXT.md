@@ -21,11 +21,11 @@ Provide centralized security monitoring, threat detection, and incident response
 
 FastAPI exposes versioned API routes and manages database resources through its lifespan. Pydantic defines response contracts and environment-based settings. SQLAlchemy 2.x manages the SQLite engine and request-scoped sessions. Application workflows, persistence models, detection, and response policy have dedicated package boundaries.
 
-In future modules, administrators will register applications in the dashboard. Each protected backend will receive its application ID and API key through secure configuration. Its connector will authenticate to Sentinel AI, transmit security events scoped to that application, and retrieve the active application-specific blocklist. Sentinel AI will own detection, block decisions, and expiration. The connector will enforce those decisions at the protected backend. Future API authorization must derive application scope from the authenticated credential.
+Administrators currently register applications and issue credentials through the API. A future dashboard will use the same management API. Each protected backend will receive its API key through secure configuration. Its connector will authenticate to Sentinel AI, transmit security events scoped to that application, and retrieve the active application-specific blocklist. Sentinel AI will own detection, block decisions, and expiration. The connector will enforce those decisions at the protected backend. Future routes must derive application scope from the reusable connector authentication dependency.
 
 ## Technology stack
 
-Python 3.11 on Windows, FastAPI, Uvicorn, SQLite, SQLAlchemy 2.x, Pydantic v2, Pydantic Settings, Pytest, and HTTPX. Git tracks project source.
+Python 3.11 on Windows, FastAPI, Uvicorn, SQLite, SQLAlchemy 2.x, Alembic, Pydantic v2, Pydantic Settings, Argon2id, PyJWT, Pytest, and HTTPX. Git tracks project source.
 
 ## Development roadmap
 
@@ -38,6 +38,8 @@ Python 3.11 on Windows, FastAPI, Uvicorn, SQLite, SQLAlchemy 2.x, Pydantic v2, P
 
 ## Current implementation status
 
-Module 1 provides the FastAPI lifespan, SQLAlchemy engine and session factory, SQLite connectivity probes at startup and on health requests, structured application logging, sanitized request error handling, and Swagger documentation. The service can start when SQLite cannot connect so the health endpoint can report HTTP 503 and reflect later recovery. Tests use disposable SQLite files, including a filesystem failure and recovery case. Application registration, authentication, connectors, detection, response automation, dashboard, and AI remain roadmap items.
+Module 1 provides the FastAPI lifespan, SQLite connectivity probes, structured application logging, and Swagger documentation. The health endpoint reports HTTP 503 when SQLite is unavailable and reflects later recovery.
 
-Validation on Windows with Python 3.11.8 passed all five tests and `pip check`. A live Uvicorn instance bound to `127.0.0.1` returned HTTP 200 for the root, health, Swagger, and OpenAPI routes. The health response confirmed a successful SQLite query. Starlette emitted a deprecation warning for its HTTPX-backed test client.
+Module 2 adds an interactive administrator CLI, Argon2id password verification, expiring administrator JWTs, application registration and status management, and API key issuance, revocation, and rotation. Alembic revision `0001_registration` owns the schema. Applications and keys are linked by a foreign key. Connector verification authenticates through that relationship and records activity timestamps. Actual connector middleware, event ingestion, detection, response automation, dashboard, and AI remain roadmap items.
+
+Validation on Windows with Python 3.11.8 passed 27 tests, including all five Module 1 tests. Alembic upgraded the local SQLite database to `0001_registration`, initialized fresh test databases, and reported no model drift. Tests preserved an existing SQLite table, exercised concurrent rotation, and confirmed that a failed replacement rolls back revocation. A loopback Uvicorn session verified administrator login, application registration, connector authentication and isolation, key rotation and revocation, and the Module 1 root, health, and documentation routes. `pip check` passed. Starlette still emits a deprecation warning for its HTTPX-backed test client.

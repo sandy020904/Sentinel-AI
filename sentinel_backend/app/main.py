@@ -4,10 +4,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import sessionmaker
 
+from .api.applications import router as applications_router
+from .api.auth import router as auth_router
+from .api.connector import router as connector_router
 from .api.health import router as health_router
+from .api.keys import router as keys_router
 from .core.config import Settings
 from .core.logging import configure_logging
 from .database.session import build_engine, check_database
@@ -36,6 +41,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application = FastAPI(title=config.application_name, version=config.version, lifespan=lifespan)
     application.state.settings = config
     application.include_router(health_router)
+    application.include_router(auth_router)
+    application.include_router(applications_router)
+    application.include_router(keys_router)
+    application.include_router(connector_router)
+
+    @application.exception_handler(RequestValidationError)
+    async def handle_validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"detail": "Invalid request", "fields": [
+                {"location": item["loc"], "code": item["type"]} for item in error.errors()
+            ]},
+        )
 
     @application.get("/", response_model=ServiceStatus)
     def root() -> ServiceStatus:
